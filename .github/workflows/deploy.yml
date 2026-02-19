@@ -1,0 +1,54 @@
+name: Deploy Snake Game to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:  # Manual trigger
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v4
+      
+      - name: Upload game files
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # Deploy everything in the repository root
+          path: '.'
+      
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      
+      # Optional: Send Telegram notification
+      - name: Notify on success
+        if: success() && env.TELEGRAM_BOT_TOKEN != ''
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "chat_id": "'"$TELEGRAM_CHAT_ID"'",
+              "text": "✅ Snake Game deployed!\n\n🎮 Live at: ${{ steps.deployment.outputs.page_url }}\n📊 Score: Ready to play!",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": false
+            }'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
